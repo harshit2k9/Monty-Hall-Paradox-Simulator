@@ -4,17 +4,14 @@ let pickedDoor;
 let revealedDoor;
 let switchButton, stayButton, playAgain;
 let outcomeP;
-
 let resultsP;
-
 let totalSwitchPlays = 0;
 let totalStayPlays = 0;
-
 let totalSwitchWins = 0;
 let totalStayWins = 0;
 
 function startOver() {
-  for (let door of doors) {
+  for (const door of doors) {
     door.prize = "🐐";
     door.html("");
     door.style("background-color", "#AAA");
@@ -22,14 +19,14 @@ function startOver() {
   const winner = random(doors);
   winner.prize = "🐘";
   playAgain.hide();
-
+  switchButton.hide();
+  stayButton.hide();
   outcomeP.html("");
   state = "PICK";
 }
 
 function setup() {
   noCanvas();
-
   for (let i = 0; i < 3; i++) {
     doors[i] = createDiv("");
     doors[i].parent("#doors");
@@ -37,102 +34,76 @@ function setup() {
     doors[i].index = i;
     doors[i].mousePressed(pickDoor);
   }
-
   switchButton = createButton("Switch");
   switchButton.mousePressed(playerSwitch);
   switchButton.hide();
-
   stayButton = createButton("Stay");
   stayButton.mousePressed(playerStay);
   stayButton.hide();
-
   playAgain = createButton("Play Again");
   playAgain.mousePressed(startOver);
   playAgain.hide();
-
   resultsP = createP("");
   outcomeP = createP("");
-
   startOver();
 }
 
 function pickDoor() {
-  if (state == "PICK") {
-    state = "REVEAL";
-    this.style("background-color", "#AAF");
-    pickedDoor = this;
-    reveal();
-  }
+  if (state !== "PICK") return;
+  state = "DECIDE";
+  this.style("background-color", "#AAF");
+  pickedDoor = this;
+  reveal();
 }
 
 function reveal() {
-  const options = [];
-  for (let i = 0; i < doors.length; i++) {
-    const door = doors[i];
-    if (i !== pickedDoor.index && door.prize !== "🚂") {
-      options.push(door);
-    }
-  }
-
+  const options = doors.filter((door) => door !== pickedDoor && door.prize !== "🐘");
   revealedDoor = random(options);
   revealedDoor.html(revealedDoor.prize);
-
   switchButton.show();
   stayButton.show();
 }
 
 function playerSwitch() {
+  if (state !== "DECIDE") return;
   totalSwitchPlays++;
-
-  let newPick;
-  for (let i = 0; i < doors.length; i++) {
-    let door = doors[i];
-    if (door !== pickedDoor && door !== revealedDoor) {
-      newPick = door;
-      break;
-    }
-  }
+  const newPick = doors.find((door) => door !== pickedDoor && door !== revealedDoor);
+  if (!newPick) return;
   pickedDoor = newPick;
   checkWin(true);
 }
 
 function playerStay() {
+  if (state !== "DECIDE") return;
   totalStayPlays++;
   checkWin(false);
 }
 
-function checkWin(playerSwitch) {
+function checkWin(didSwitch) {
+  state = "RESULT";
   switchButton.hide();
   stayButton.hide();
-
-  for (let door of doors) {
+  for (const door of doors) {
     door.html(door.prize);
     door.style("background-color", "#AAA");
   }
 
-  if (pickedDoor.prize == "🐘") {
+  if (pickedDoor.prize === "🐘") {
     outcomeP.html("You win!");
     pickedDoor.style("background-color", "#AFA");
-
-    if (playerSwitch) {
-      totalSwitchWins++;
-    } else {
-      totalStayWins++;
-    }
+    if (didSwitch) totalSwitchWins++;
+    else totalStayWins++;
   } else {
     outcomeP.html("You lose!");
     pickedDoor.style("background-color", "#FAA");
   }
 
-  let switchRate = totalSwitchWins / totalSwitchPlays;
-  let stayRate = totalStayWins / totalStayPlays;
-
-  resultsP.html(
-    `Total Switches: ${totalSwitchPlays}<br/>
-Switch Win Rate: ${nf(100 * switchRate, 2, 2)}<br/>
-Total Stays: ${totalStayPlays}<br/>
-Stay Win Rate: ${nf(100 * stayRate, 2, 2)}`
-  );
-
+  const switchRate = totalSwitchPlays
+    ? nf((100 * totalSwitchWins) / totalSwitchPlays, 2, 2) + "%"
+    : "—";
+  const stayRate = totalStayPlays
+    ? nf((100 * totalStayWins) / totalStayPlays, 2, 2) + "%"
+    : "—";
+  resultsP.html(`Total switches: ${totalSwitchPlays}<br>Switch win rate: ${switchRate}<br>Total stays: ${totalStayPlays}<br>Stay win rate: ${stayRate}`);
   playAgain.show();
 }
